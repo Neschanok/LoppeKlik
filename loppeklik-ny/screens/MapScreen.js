@@ -32,8 +32,8 @@ export default function MapScreen({ navigation }) {
             const position = await Location.getCurrentPositionAsync({});
             setLocation(position.coords);
         } else {
-            /* Siger man nej, viser vi Slagelse centrum i stedet */
-            setLocation({ latitude: 55.4028, longitude: 11.3546 });
+            /* Siger man nej, viser vi Frederiksberg i stedet */
+            setLocation({ latitude: 55.6786, longitude: 12.5320 });
         }
     };
 

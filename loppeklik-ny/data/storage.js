@@ -7,7 +7,7 @@ import { START_ITEMS } from './const';
 
 /* Henter alle varer. Første gang appen åbnes, er der intet gemt, så bruger vi startvarerne */
 export const loadItems = async () => {
-    const saved = await AsyncStorage.getItem('items_slagelse');
+    const saved = await AsyncStorage.getItem('items_kbh');
     if (saved === null) {
         return START_ITEMS;
     }
@@ -16,12 +16,12 @@ export const loadItems = async () => {
 
 /* Gemmer alle varer */
 export const saveItems = async (items) => {
-    await AsyncStorage.setItem('items_slagelse', JSON.stringify(items));
+    await AsyncStorage.setItem('items_kbh', JSON.stringify(items));
 };
 
 /* Henter alle køb */
 export const loadOrders = async () => {
-    const saved = await AsyncStorage.getItem('orders_slagelse');
+    const saved = await AsyncStorage.getItem('orders_kbh');
     if (saved === null) {
         return [];
     }
@@ -30,7 +30,7 @@ export const loadOrders = async () => {
 
 /* Gemmer alle køb */
 export const saveOrders = async (orders) => {
-    await AsyncStorage.setItem('orders_slagelse', JSON.stringify(orders));
+    await AsyncStorage.setItem('orders_kbh', JSON.stringify(orders));
 };
 
 /* Laver et tidspunkt om til tekst, fx "14:05" */
