@@ -68,6 +68,41 @@ const GlobalStyles = StyleSheet.create({
     map: {
         flex: 1,
     },
+    errorText: {
+        color: '#B3261E',
+        fontSize: 15,
+        marginBottom: 6,
+    },
+    /* Advarsel, når fristen snart udløber */
+    warningBox: {
+        backgroundColor: '#FFF1DC',
+        borderColor: 'orange',
+        borderWidth: 1,
+        padding: 10,
+        borderRadius: 8,
+        marginTop: 8,
+        marginBottom: 4,
+    },
+    /* Lille mærkat med status på en vare, fx "Reserveret" */
+    badge: {
+        alignSelf: 'flex-start',
+        paddingVertical: 3,
+        paddingHorizontal: 10,
+        borderRadius: 12,
+        marginBottom: 8,
+        overflow: 'hidden',
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: 'white',
+    },
+    roleCard: {
+        backgroundColor: 'white',
+        padding: 20,
+        borderRadius: 14,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: 'lightgrey',
+    },
 });
 
 export default GlobalStyles;

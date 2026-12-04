@@ -2,52 +2,34 @@ import { StatusBar } from 'expo-status-bar';
 import { Text, View, FlatList } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useIsFocused } from '@react-navigation/native';
+import { auth } from '../firebase';
 import GlobalStyles from '../styles/GlobalStyles';
-import ButtonComponent from '../components/ButtonComponent';
-import { loadItems, saveItems, loadOrders, saveOrders, formatTime } from '../data/storage';
+import { checkExpiredOrders, minutesLeft, formatTime } from '../data/storage';
 
-/* Skærm 6: Mine køb med afhentningskode, frist og status */
+/* Hvor mange minutter før fristen køberen får en advarsel */
+const WARNING_MINUTES = 15;
+
+/* Skærm 6: Mine køb med afhentningskode, nedtælling og status.
+   Køberne i interviewene ønskede at kunne se den resterende tid, få en påmindelse,
+   før reservationen udløber, og få besked bagefter, om pengene bliver tilbagebetalt */
 export default function OrdersScreen() {
     const [orders, setOrders] = useState([]);
     const isFocused = useIsFocused();
 
+    /* Tjekker udløbne køb og viser kun den indloggede købers egne køb */
     const getOrders = async () => {
-        const savedOrders = await loadOrders();
-        const items = await loadItems();
-
-        /* Er fristen gået, uden at varen er hentet, refunderes pengene,
-           og varen sættes til salg igen */
-        const updatedOrders = savedOrders.map((order) => {
-            if (order.status === "betalt" && Date.now() > order.deadline) {
-                const item = items.find((i) => i.id === order.itemId);
-                if (item) {
-                    item.sold = false;
-                }
-                return { ...order, status: "refunderet" };
-            }
-            return order;
-        });
-
-        await saveItems(items);
-        await saveOrders(updatedOrders);
-        setOrders(updatedOrders);
+        const updatedOrders = await checkExpiredOrders();
+        setOrders(updatedOrders.filter((order) => order.buyerId === auth.currentUser.uid));
     };
 
-    /* Kaldes ved standen, når køberen har fået varen */
-    const markAsCollected = async (orderId) => {
-        const updatedOrders = orders.map((order) => {
-            if (order.id === orderId) {
-                return { ...order, status: "hentet" };
-            }
-            return order;
-        });
-        await saveOrders(updatedOrders);
-        setOrders(updatedOrders);
-    };
-
-    /* Henter købene, hver gang skærmen vises */
+    /* Henter købene, når skærmen vises, og igen hvert 30. sekund, så nedtællingen passer */
     useEffect(() => {
+        if (!isFocused) {
+            return;
+        }
         getOrders();
+        const timer = setInterval(() => getOrders(), 30000);
+        return () => clearInterval(timer);
     }, [isFocused]);
 
     return (
@@ -56,6 +38,7 @@ export default function OrdersScreen() {
                 <FlatList
                     data={orders}
                     renderItem={({ item }) => {
+                        const minutes = minutesLeft(item.deadline);
                         return (
                             <View style={GlobalStyles.card}>
                                 <Text style={GlobalStyles.text}>{item.title}</Text>
@@ -64,15 +47,27 @@ export default function OrdersScreen() {
 
                                 {item.status === "betalt" ? (
                                     <View>
-                                        <Text style={GlobalStyles.text}>Hent senest kl. {formatTime(item.deadline)}</Text>
+                                        <Text style={GlobalStyles.text}>
+                                            Hent senest kl. {formatTime(item.deadline)} ({minutes} min. tilbage)
+                                        </Text>
+
+                                        {/* Påmindelse, når fristen nærmer sig */}
+                                        {minutes <= WARNING_MINUTES ? (
+                                            <View style={GlobalStyles.warningBox}>
+                                                <Text style={GlobalStyles.text}>
+                                                    Skynd dig! Reservationen udløber om {minutes} min.
+                                                </Text>
+                                            </View>
+                                        ) : null}
+
                                         <Text style={GlobalStyles.code}>Kode: {item.code}</Text>
-                                        <ButtonComponent title="Jeg har hentet varen" onPress={() => markAsCollected(item.id)} />
+                                        <Text style={GlobalStyles.smallText}>Vis koden til sælgeren, når du henter varen.</Text>
                                     </View>
                                 ) : null}
 
-                                {item.status === "hentet" ? <Text style={GlobalStyles.text}>Hentet</Text> : null}
+                                {item.status === "hentet" ? <Text style={GlobalStyles.text}>Hentet. God fornøjelse med fundet!</Text> : null}
                                 {item.status === "refunderet" ? (
-                                    <Text style={GlobalStyles.text}>Ikke hentet i tide. Pengene er sendt tilbage.</Text>
+                                    <Text style={GlobalStyles.text}>Ikke hentet i tide. Reservationen er udløbet, og pengene er sendt tilbage.</Text>
                                 ) : null}
                             </View>
                         );

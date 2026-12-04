@@ -33,6 +33,60 @@ export const saveOrders = async (orders) => {
     await AsyncStorage.setItem('orders_kbh', JSON.stringify(orders));
 };
 
+/* Henter brugerens rolle ("køber" eller "sælger"). Gemmes pr. bruger med deres id fra Firebase */
+export const loadRole = async (uid) => {
+    return await AsyncStorage.getItem('role_' + uid);
+};
+
+/* Gemmer brugerens rolle */
+export const saveRole = async (uid, role) => {
+    await AsyncStorage.setItem('role_' + uid, role);
+};
+
+/* Henter sælgerens senest brugte standnummer og placering, så de ikke skal skrives igen
+   for hver vare (ønske fra brugertesten i iteration 4) */
+export const loadSellerStand = async (uid) => {
+    const saved = await AsyncStorage.getItem('stand_' + uid);
+    if (saved === null) {
+        return { stand: "", placement: "" };
+    }
+    return JSON.parse(saved);
+};
+
+/* Gemmer sælgerens standnummer og placering */
+export const saveSellerStand = async (uid, stand, placement) => {
+    await AsyncStorage.setItem('stand_' + uid, JSON.stringify({ stand: stand, placement: placement }));
+};
+
+/* Går alle køb igennem. Er fristen gået, uden at varen er hentet, refunderes pengene,
+   og varen sættes til salg igen. Bruges både af køberen og sælgeren,
+   så begge altid ser den rigtige status */
+export const checkExpiredOrders = async () => {
+    const orders = await loadOrders();
+    const items = await loadItems();
+
+    const updatedOrders = orders.map((order) => {
+        if (order.status === "betalt" && Date.now() > order.deadline) {
+            const item = items.find((i) => i.id === order.itemId);
+            if (item) {
+                item.sold = false;
+            }
+            return { ...order, status: "refunderet" };
+        }
+        return order;
+    });
+
+    await saveItems(items);
+    await saveOrders(updatedOrders);
+    return updatedOrders;
+};
+
+/* Hvor mange minutter er der tilbage til fristen? Aldrig under 0 */
+export const minutesLeft = (deadline) => {
+    const minutes = Math.ceil((deadline - Date.now()) / 60000);
+    return minutes > 0 ? minutes : 0;
+};
+
 /* Laver et tidspunkt om til tekst, fx "14:05" */
 export const formatTime = (time) => {
     const date = new Date(time);

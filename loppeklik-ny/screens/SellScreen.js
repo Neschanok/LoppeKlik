@@ -1,11 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { Text, View, TextInput, Pressable, Image, Alert, ScrollView } from 'react-native';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import GlobalStyles from '../styles/GlobalStyles';
 import ButtonComponent from '../components/ButtonComponent';
 import { MARKETS } from '../data/const';
-import { loadItems, saveItems } from '../data/storage';
+import { loadItems, saveItems, loadSellerStand, saveSellerStand } from '../data/storage';
+import { auth } from '../firebase';
 
 /* Skærm 5: Sælgeren lægger en vare op. Kan gøres hjemmefra før markedet */
 export default function SellScreen() {
@@ -14,8 +16,23 @@ export default function SellScreen() {
     const [price, setPrice] = useState("");
     const [stand, setStand] = useState("");
     const [placement, setPlacement] = useState("");
+    const [description, setDescription] = useState("");
     const [pickupMinutes, setPickupMinutes] = useState(90);
     const [imageUri, setImageUri] = useState(null);
+    const isFocused = useIsFocused();
+
+    /* Udfylder standnummer og placering med det, sælgeren brugte sidst,
+       så de ikke skal skrives igen for hver vare */
+    useEffect(() => {
+        const fillStand = async () => {
+            const saved = await loadSellerStand(auth.currentUser.uid);
+            setStand(saved.stand);
+            setPlacement(saved.placement);
+        };
+        if (isFocused) {
+            fillStand();
+        }
+    }, [isFocused]);
 
     /* Vælger et billede fra telefonens billeder */
     const pickImage = async () => {
@@ -36,11 +53,13 @@ export default function SellScreen() {
         const market = MARKETS.find((m) => m.id === marketId);
         const newItem = {
             id: Date.now().toString(),
+            sellerId: auth.currentUser.uid, // så varen vises under sælgerens "Mine varer"
             marketId: marketId,
             title: title,
             price: Number(price),
             stand: stand,
             placement: placement,
+            description: description.trim(),
             pickupMinutes: pickupMinutes,
             imageUri: imageUri,
             sold: false,
@@ -51,11 +70,15 @@ export default function SellScreen() {
         const items = await loadItems();
         await saveItems([newItem, ...items]);
 
-        /* Tøm felterne, så næste vare kan lægges op */
+        /* Husk standnummer og placering til næste gang */
+        await saveSellerStand(auth.currentUser.uid, stand, placement);
+
+        /* Tøm varens felter, så næste vare kan lægges op. Stand og placering bliver stående */
         setTitle("");
         setPrice("");
+        setDescription("");
         setImageUri(null);
-        Alert.alert("Varen er lagt op", "Købere kan nu se den i appen.");
+        Alert.alert("Varen er lagt op", "Købere kan nu se den i appen. Du kan følge den under Mine varer.");
     };
 
     return (
@@ -78,6 +101,16 @@ export default function SellScreen() {
 
             <Text style={GlobalStyles.label}>Pris i kr.</Text>
             <TextInput style={GlobalStyles.input} placeholder="Fx 150" keyboardType="numeric" onChangeText={(txt) => setPrice(txt)} value={price} />
+
+            {/* Køberne ville gerne kende varens stand og eventuelle fejl, før de betaler */}
+            <Text style={GlobalStyles.label}>Beskrivelse</Text>
+            <TextInput
+                style={[GlobalStyles.input, { minHeight: 70, textAlignVertical: 'top' }]}
+                placeholder="Fx stand, mål og eventuelle fejl eller brugsspor"
+                multiline={true}
+                onChangeText={(txt) => setDescription(txt)}
+                value={description}
+            />
 
             <Text style={GlobalStyles.label}>Standnummer</Text>
             <TextInput style={GlobalStyles.input} placeholder="Fx 12" keyboardType="numeric" onChangeText={(txt) => setStand(txt)} value={stand} />
